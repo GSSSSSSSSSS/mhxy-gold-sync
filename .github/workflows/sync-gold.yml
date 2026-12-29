@@ -1,0 +1,31 @@
+name: 梦幻西游金价定时同步
+
+on:
+  # UTC 每小时第 17 分（= 北京时间每小时第 17 分），避开整点高峰
+  schedule:
+    - cron: '17 * * * *'
+  # 允许在 Actions 页面手动点一次立即测试
+  workflow_dispatch:
+
+concurrency:
+  group: mhxy-gold-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 拉取脚本
+        uses: actions/checkout@v4
+
+      - name: 准备 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 同步到云数据库
+        env:
+          SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+          WB_ACCESS_KEY: ${{ secrets.WB_ACCESS_KEY }}
+        run: node scripts/gh-sync-gold/index.js
