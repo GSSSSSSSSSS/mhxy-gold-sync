@@ -1,0 +1,1 @@
+# mhxy-gold-sync
