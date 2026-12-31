@@ -939,7 +939,7 @@ a { color: inherit; text-decoration: none; }
     }
   }
 
-  document.getElementById('app').addEventListener('click', function (ev) {
+  document.addEventListener('click', function (ev) {
     var el = ev.target.closest('[data-action]');
     if (!el) return;
     var action = el.getAttribute('data-action');
@@ -974,7 +974,6 @@ a { color: inherit; text-decoration: none; }
       refreshCloud(true).then(function () { state.loading = false; render(); });
     }
   });
-  document.querySelector('.brand').addEventListener('click', function () { go('#/index'); });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'searchInput') {
       state.keyword = ev.target.value;
