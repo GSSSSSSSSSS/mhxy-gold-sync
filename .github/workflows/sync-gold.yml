@@ -7,6 +7,9 @@ on:
   # 允许在 Actions 页面手动点一次立即测试
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 concurrency:
   group: mhxy-gold-sync
   cancel-in-progress: false
@@ -14,18 +17,106 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: 拉取脚本
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: 准备 Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
+      # 同步脚本零第三方依赖，runner 自带 Node.js 24，无需 setup-node
       - name: 同步到云数据库
         env:
           SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
           WB_ACCESS_KEY: ${{ secrets.WB_ACCESS_KEY }}
         run: node scripts/gh-sync-gold/index.js
+
+      # 公网版不直连数据库（Origin 白名单），改为每小时重写静态 data.js
+      - name: 导出网页端数据
+        env:
+          WB_ACCESS_KEY: ${{ secrets.WB_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.parse
+          import urllib.request
+          from collections import defaultdict
+
+          KEY = os.environ.get('WB_ACCESS_KEY', '')
+          if not KEY:
+              raise SystemExit('Missing WB_ACCESS_KEY environment variable')
+
+          API = 'https://mp-api.app.workbuddy.host/.cloud/database/rest/'
+          HEADERS = {'x-wb-webapp-access-key': KEY}
+
+          def get(path):
+              req = urllib.request.Request(API + path, headers=HEADERS)
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  return json.load(resp)
+
+          latest = get('gold_quotes?select=collected_at&order=collected_at.desc&limit=1')
+          if not latest:
+              raise RuntimeError('云数据库暂无快照')
+          collected_at = latest[0]['collected_at']
+
+          quotes = get(
+              'gold_quotes?select=snapshot_id,collected_at,source_group,source_id,region,server_name,'
+              'weekly_tag,price,change_1d,change_7d&collected_at=' +
+              urllib.parse.quote('eq.' + collected_at) +
+              '&order=price.desc&limit=500'
+          )
+          index = get('market_index?select=day,avg_price,quote_count&order=day.asc&limit=60')
+
+          history_rows = []
+          offset = 0
+          while True:
+              batch = get(
+                  'server_history?select=source_group,source_id,day,price&order=day.asc'
+                  '&limit=1000&offset=%d' % offset
+              )
+              history_rows.extend(batch)
+              if len(batch) < 1000 or offset > 30000:
+                  break
+              offset += 1000
+
+          series_map = defaultdict(list)
+          for r in history_rows:
+              key = '%s:%s' % (r['source_group'], r['source_id'])
+              series_map[key].append((str(r['day'])[:10], float(r['price'])))
+
+          series = {}
+          for key, pairs in series_map.items():
+              pairs.sort(key=lambda x: x[0])
+              series[key] = {
+                  'days': [p[0] for p in pairs],
+                  'prices': [p[1] for p in pairs],
+              }
+
+          payload = {
+              'collectedAt': collected_at,
+              'quotes': quotes,
+              'index': index,
+              'series': series,
+          }
+          tmp = 'data.js.tmp'
+          with open(tmp, 'w', encoding='utf-8') as f:
+              f.write('window.MHXY_WEB_DATA = ')
+              json.dump(payload, f, ensure_ascii=False, separators=(',', ':'))
+              f.write(';\n')
+          os.replace(tmp, 'data.js')
+          print('exported data.js',
+                os.path.getsize('data.js'), 'bytes',
+                '| collectedAt=%s quotes=%d index=%d history_rows=%d series=%d'
+                % (collected_at, len(quotes), len(index), len(history_rows), len(series)))
+          PY
+
+      - name: 提交更新到 GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.js
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update gold data $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          else
+            echo "data.js unchanged, skip commit"
+          fi
