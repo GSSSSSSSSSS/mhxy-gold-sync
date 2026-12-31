@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三界金价 · 全服行情终端</title>
+<style>
+:root {
+  --bg: #0b0e14;
+  --panel: #121722;
+  --panel2: #101521;
+  --chart-bg: #0f1420;
+  --border: #1e2636;
+  --border-soft: #1a2230;
+  --text: #e6ebf5;
+  --text-strong: #f0f3fa;
+  --muted: #7f8ca3;
+  --dim: #6c7a92;
+  --faint: #5b677d;
+  --up: #ff4d4f;
+  --up-solid: #e94247;
+  --down: #14c07a;
+  --down-solid: #12ad6d;
+  --flat: #9aa6bb;
+  --gold: #f5b642;
+  --orange: #ff5a3c;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-family: "DIN Alternate", "SF Pro Display", "Helvetica Neue", Consolas, monospace; font-variant-numeric: tabular-nums; }
+.up { color: var(--up); }
+.down { color: var(--down); }
+.flat { color: var(--flat); }
+.muted { color: var(--muted); }
+a { color: inherit; text-decoration: none; }
+
+/* 顶部终端栏 */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; gap: 16px;
+  height: 58px; padding: 0 24px;
+  background: #111621; border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; cursor: pointer; }
+.brand img { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(224,182,96,.6); }
+.brand-title { font-size: 18px; font-weight: 700; letter-spacing: 1px; color: var(--text-strong); }
+.brand-sub { font-size: 11px; color: var(--faint); margin-top: 1px; }
+.nav { display: flex; align-items: stretch; height: 100%; gap: 2px; margin-left: 18px; }
+.nav-item {
+  display: flex; align-items: center; padding: 0 20px;
+  color: var(--muted); font-size: 15px; cursor: pointer;
+  border-bottom: 3px solid transparent;
+}
+.nav-item:hover { color: var(--text); }
+.nav-item.active { color: var(--up); font-weight: 700; border-bottom-color: var(--up); }
+.topbar-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
+.time-chip { color: var(--faint); font-size: 12px; }
+.status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--down); margin-right: 6px; vertical-align: 1px; }
+.status-dot.offline { background: var(--gold); }
+.btn {
+  border: 1px solid var(--border); background: #1a2130; color: var(--text);
+  padding: 6px 14px; border-radius: 4px; font-size: 12px; cursor: pointer;
+}
+.btn:hover { background: #232d40; }
+.btn-primary { background: var(--up); border-color: var(--up); color: #fff; }
+.btn-primary:hover { background: #d93c40; }
+
+.wrap { max-width: 1120px; margin: 0 auto; padding-bottom: 48px; }
+
+/* 指数条 */
+.index-strip { display: flex; background: var(--panel); border-bottom: 1px solid var(--border); }
+.strip-cell { flex: 1; padding: 14px 20px 13px; border-right: 1px solid var(--border); min-width: 0; }
+.strip-cell:last-child { border-right: none; }
+.strip-label { display: block; color: var(--muted); font-size: 12px; }
+.strip-value { display: block; margin-top: 4px; font-size: 26px; font-weight: 700; line-height: 1.15; color: var(--text); white-space: nowrap; }
+.strip-value.up { color: var(--up); }
+.strip-value.down { color: var(--down); }
+.strip-sep { margin: 0 6px; color: var(--faint); font-size: 18px; }
+.strip-chg { display: block; margin-top: 4px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* 分组 Tab */
+.group-bar { display: flex; align-items: stretch; background: #0f131c; border-bottom: 1px solid var(--border); overflow-x: auto; }
+.group { padding: 13px 22px; color: var(--muted); font-size: 14px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+.group:hover { color: var(--text); }
+.group.active { color: var(--up); font-weight: 700; border-bottom-color: var(--up); }
+.group-bar .right-time { margin-left: auto; padding: 13px 20px; color: var(--faint); font-size: 12px; white-space: nowrap; }
+
+/* 搜索行 */
+.search-row { display: flex; align-items: center; gap: 14px; padding: 10px 20px; }
+.search-box { display: flex; align-items: center; flex: 1; max-width: 420px; height: 36px; padding: 0 12px; background: #1a2130; border-radius: 5px; }
+.search-icon { color: var(--muted); font-size: 18px; margin-right: 8px; }
+.search-input { flex: 1; border: none; outline: none; background: transparent; color: var(--text); font-size: 14px; }
+.search-input::placeholder { color: var(--faint); }
+.search-clear { color: var(--muted); cursor: pointer; font-size: 18px; padding: 0 4px; }
+.search-count { color: var(--faint); font-size: 12px; margin-left: auto; }
+
+/* 表格 */
+.table-head {
+  display: flex; align-items: center; height: 38px; padding: 0 20px;
+  background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+  color: var(--muted); font-size: 12px;
+}
+.th { cursor: pointer; user-select: none; }
+.th:hover { color: var(--text); }
+.sort-ind { margin-left: 4px; color: var(--faint); font-size: 12px; }
+.sort-on { color: var(--up); }
+.col-name { width: 44%; }
+.col-price { width: 28%; text-align: right; }
+.col-pct { width: 28%; text-align: right; }
+.col-diff { width: 16%; text-align: right; }
+.col-no { width: 56px; flex-shrink: 0; }
+
+.quote-list { background: var(--bg); }
+.quote-row {
+  display: flex; align-items: center; padding: 11px 20px;
+  border-bottom: 1px solid var(--border-soft); cursor: pointer;
+}
+.quote-row:hover { background: #161d2b; }
+.td { min-width: 0; }
+.td-name { padding-right: 10px; }
+.name-line { display: flex; align-items: center; gap: 8px; }
+.server-name { color: var(--text); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.region-name { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tag { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 18px; flex-shrink: 0; }
+.tag-fire { color: #ff9a52; background: rgba(255,122,46,.14); }
+.tag-open { color: #5aa9ff; background: rgba(70,148,255,.14); }
+.tag-plain { color: var(--muted); background: #1c2432; }
+.price { display: block; font-size: 16px; font-weight: 700; color: var(--text); }
+.price.up { color: var(--up); }
+.price.down { color: var(--down); }
+.sub { display: block; margin-top: 2px; font-size: 12px; color: var(--dim); }
+.sub.up { color: var(--up); }
+.sub.down { color: var(--down); }
+.pct-block {
+  display: inline-block; min-width: 76px; padding: 4px 0; border-radius: 4px;
+  font-size: 13px; font-weight: 700; text-align: center;
+  color: var(--flat); background: #283244;
+}
+.pct-block.up { color: #fff; background: var(--up-solid); }
+.pct-block.down { color: #fff; background: var(--down-solid); }
+
+.footer-note { margin: 20px 20px 0; color: var(--faint); font-size: 12px; line-height: 1.8; text-align: center; }
+.footer-note span { display: block; }
+
+/* 排行 */
+.subtitle { display: block; padding: 12px 20px; color: var(--dim); font-size: 12px; }
+.rank-no { color: var(--dim); font-size: 15px; font-weight: 700; }
+.rank-top { color: var(--orange); }
+.region-count { color: var(--text); font-size: 15px; font-weight: 700; }
+
+/* 大盘 & 详情通用 */
+.index-head { padding: 18px 22px 16px; background: var(--panel2); border-bottom: 1px solid var(--border); }
+.index-label { color: var(--muted); font-size: 13px; }
+.index-unit { color: var(--dim); font-size: 12px; }
+.index-value-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 8px; flex-wrap: wrap; gap: 12px; }
+.index-value { font-size: 52px; font-weight: 700; line-height: 1; color: var(--up); }
+.index-value.down { color: var(--down); }
+.index-value.flat { color: var(--text); }
+.index-deltas { display: flex; gap: 22px; font-size: 15px; font-weight: 600; }
+.index-time { display: block; margin-top: 12px; color: var(--dim); font-size: 12px; }
+
+.chart-panel { padding: 0 20px 8px; background: var(--chart-bg); border-bottom: 1px solid var(--border); }
+.chart-bar { display: flex; align-items: center; justify-content: space-between; height: 42px; border-bottom: 1px solid var(--border-soft); }
+.chart-title { color: var(--text); font-size: 14px; font-weight: 700; }
+.ma-legend { color: var(--gold); font-size: 12px; }
+.ma-dot { display: inline-block; width: 12px; height: 2px; margin-right: 5px; vertical-align: middle; background: var(--gold); }
+.period-list { display: flex; gap: 22px; }
+.period { padding: 10px 2px 8px; color: var(--muted); font-size: 13px; cursor: pointer; border-bottom: 3px solid transparent; }
+.period.active { color: var(--up); font-weight: 700; border-bottom-color: var(--up); }
+.hover-line { height: 26px; margin-top: 4px; color: var(--muted); font-size: 12px; line-height: 26px; }
+.chart-canvas { display: block; width: 100%; }
+
+.panel { margin-top: 10px; background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.panel-bar { display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 20px; border-bottom: 1px solid var(--border-soft); }
+.panel-title { position: relative; padding-left: 12px; color: var(--text); font-size: 14px; font-weight: 700; }
+.panel-title::before { content: ''; position: absolute; left: 0; top: 4px; width: 3px; height: 16px; background: var(--up); }
+.panel-sub { color: var(--dim); font-size: 12px; }
+
+.breadth-inner { padding: 18px 20px; }
+.breadth-bar { display: flex; height: 12px; border-radius: 2px; overflow: hidden; background: #283244; }
+.breadth-up { background: var(--up-solid); }
+.breadth-flat { flex: 1; background: #4a556a; }
+.breadth-down { background: var(--down-solid); }
+.breadth-legend { display: flex; justify-content: space-between; margin-top: 14px; font-size: 13px; }
+.legend-item { display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; }
+.dot-up { background: var(--up-solid); }
+.dot-flat { background: #4a556a; }
+.dot-down { background: var(--down-solid); }
+.group-row { display: flex; align-items: center; justify-content: space-between; padding: 13px 20px; border-bottom: 1px solid var(--border-soft); }
+.group-row:last-child { border-bottom: none; }
+.group-label { color: var(--text); font-size: 14px; font-weight: 600; }
+.group-count { display: block; margin-top: 2px; color: var(--dim); font-size: 12px; }
+.group-avg { font-size: 18px; font-weight: 700; color: var(--text); }
+.note-inner { padding: 14px 20px 18px; }
+.note-line { display: block; margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+/* 详情页 */
+.stock-head { padding: 16px 22px 14px; background: var(--panel2); border-bottom: 1px solid var(--border); }
+.back-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.back-btn { color: var(--muted); font-size: 13px; cursor: pointer; }
+.back-btn:hover { color: var(--up); }
+.stock-title-row { display: flex; align-items: center; gap: 10px; }
+.stock-name { font-size: 20px; font-weight: 700; color: var(--text-strong); }
+.stock-code { margin-left: auto; color: var(--dim); font-size: 12px; }
+.stock-price-row { display: flex; align-items: baseline; gap: 18px; margin-top: 12px; }
+.stock-price { font-size: 46px; font-weight: 700; line-height: 1; color: var(--text); }
+.stock-price.up { color: var(--up); }
+.stock-price.down { color: var(--down); }
+.stock-deltas { display: flex; gap: 14px; font-size: 15px; font-weight: 600; color: var(--flat); }
+.stock-deltas.up { color: var(--up); }
+.stock-deltas.down { color: var(--down); }
+.delta-pct { padding: 2px 8px; border-radius: 4px; background: rgba(255,255,255,.06); }
+.stock-meta { display: flex; justify-content: space-between; margin-top: 12px; color: var(--dim); font-size: 12px; flex-wrap: wrap; gap: 8px; }
+
+.depth-list { padding: 4px 0; }
+.depth-row { position: relative; display: flex; align-items: center; height: 40px; padding: 0 20px; }
+.depth-bg { position: absolute; left: 0; top: 3px; height: 34px; }
+.depth-label { position: relative; width: 90px; color: var(--muted); font-size: 13px; }
+.depth-price { position: relative; width: 130px; font-size: 15px; font-weight: 700; }
+.depth-price.up { color: var(--up); }
+.depth-price.down { color: var(--down); }
+.depth-price.flat { color: #d0d8e8; }
+.depth-note { position: relative; margin-left: auto; color: var(--dim); font-size: 12px; }
+.detail-head, .detail-row { display: flex; align-items: center; height: 38px; padding: 0 20px; border-bottom: 1px solid #192130; }
+.detail-head { color: var(--dim); font-size: 12px; background: var(--chart-bg); }
+.detail-row:last-child { border-bottom: none; }
+.detail-col { font-size: 13px; }
+.col-day { width: 34%; color: var(--muted); }
+.col-val { width: 36%; text-align: right; font-weight: 700; color: var(--text); }
+.col-diff { width: 30%; text-align: right; font-weight: 600; }
+.calc-row, .calc-result-row { display: flex; align-items: center; padding: 11px 20px; border-bottom: 1px solid var(--border-soft); }
+.calc-label { width: 130px; color: var(--muted); font-size: 13px; }
+.calc-input { flex: 1; max-width: 260px; height: 36px; padding: 0 12px; border-radius: 4px; background: #1a2130; border: 1px solid transparent; color: var(--text); font-size: 16px; font-weight: 600; outline: none; }
+.calc-input:focus { border-color: var(--up); }
+.calc-unit { margin-left: 10px; color: var(--muted); font-size: 13px; }
+.calc-result { font-size: 22px; font-weight: 700; color: var(--up); }
+.calc-note { display: block; padding: 9px 20px 12px; color: var(--dim); font-size: 12px; }
+
+.state-card { margin: 24px; padding: 56px 24px; background: var(--panel); text-align: center; }
+.spinner { width: 34px; height: 34px; margin: 0 auto 16px; border: 3px solid #242e40; border-top-color: var(--up); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.state-title { font-size: 16px; font-weight: 600; }
+.state-description { margin-top: 8px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 720px) {
+  .topbar { padding: 0 12px; gap: 8px; }
+  .brand-sub, .time-chip { display: none; }
+  .nav-item { padding: 0 12px; font-size: 14px; }
+  .nav { margin-left: 4px; }
+  .strip-cell { padding: 10px 12px; }
+  .strip-value { font-size: 20px; }
+  .col-name { width: 44%; }
+  .col-price { width: 28%; }
+  .col-pct { width: 28%; }
+  .quote-row, .table-head { padding: 10px 12px; }
+  .index-value { font-size: 40px; }
+  .stock-price { font-size: 38px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" data-action="nav" data-page="index">
+    <img src="avatar.png" alt="三界金价">
+    <div>
+      <div class="brand-title">三界金价</div>
+      <div class="brand-sub">全服行情终端</div>
+    </div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="topbar-right">
+    <div class="time-chip" id="topTime"></div>
+    <button class="btn" data-action="refresh">刷新数据</button>
+  </div>
+</header>
+<main class="wrap" id="app"></main>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var API = 'https://mp-api.app.workbuddy.host/.cloud/database/rest/';
+  var KEY = 'wbpk_bj8mzfDX7AVnlTT3JOqrah_YHM03MGAQ0hdPffZMFbuN4kyj61zzEoa';
+  var SOURCE_LABEL = '阿鱼工具箱 / 梦幻天眼公开金价排行';
+  var UNIT_LABEL = '元 / 3000万梦幻币';
+
+  var state = {
+    collectedAt: '',
+    quotes: [],
+    index: [],
+    series: {},
+    enriched: [],
+    cloudOk: false,
+    loading: true,
+    error: '',
+    // 首页
+    activeTab: 'all',
+    activeSort: 'price',
+    sortDesc: true,
+    keyword: '',
+    // 排行
+    rankTab: 'gain',
+    // 详情
+    quoteKey: '',
+    period: '30',
+    hoverText: '',
+    hoverIndex: -1,
+    amountWan: '3000',
+  };
+
+  var TABS = [
+    { key: 'all', label: '全部' },
+    { key: 'over3', label: '三年外' },
+    { key: 'within3', label: '三年内' },
+    { key: 'within1', label: '一年内' },
+    { key: 'fire', label: '烟花区' },
+  ];
+  var NAV = [
+    { key: 'index', label: '行情' },
+    { key: 'rank', label: '排行' },
+    { key: 'market', label: '大盘' },
+  ];
+  var RANK_TABS = [
+    { key: 'gain', label: '涨幅榜' },
+    { key: 'loss', label: '跌幅榜' },
+    { key: 'price', label: '金价榜' },
+    { key: 'region', label: '大区榜' },
+  ];
+  var GROUPS = [
+    { key: 'over3', label: '三年外' },
+    { key: 'within3', label: '三年内' },
+    { key: 'within1', label: '一年内' },
+  ];
+
+  function esc(v) {
+    return String(v == null ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function signed(v, digits) {
+    var n = Number(v || 0), d = digits === undefined ? 2 : digits;
+    return (n > 0 ? '+' : '') + n.toFixed(d);
+  }
+  function formatTime(iso) {
+    if (!iso) return '--';
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso);
+    var pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function trend(d) { return d > 0 ? 'up' : (d < 0 ? 'down' : 'flat'); }
+  function tagClass(tag) { return tag === '烟花' ? 'tag-fire' : (tag === '开区' ? 'tag-open' : 'tag-plain'); }
+  function groupLabel(g) { return g === 'within1' ? '一年内' : (g === 'within3' ? '三年内' : '三年外'); }
+
+  function enrichQuotes(rows) {
+    return (rows || []).map(function (row) {
+      var key = row.source_group + ':' + row.source_id;
+      var s = state.series[key] || { days: [], prices: [] };
+      var prices = s.prices || [];
+      var min = Number(row.price), max = Number(row.price), sum = 0;
+      for (var i = 0; i < prices.length; i++) {
+        if (prices[i] < min) min = prices[i];
+        if (prices[i] > max) max = prices[i];
+        sum += prices[i];
+      }
+      var span = max - min;
+      var pos = span > 0 ? Math.round(((Number(row.price) - min) / span) * 100) : 50;
+      return Object.assign({}, row, {
+        key: key,
+        displayName: row.region + '·' + row.server_name,
+        min30: Number(min.toFixed(2)),
+        max30: Number(max.toFixed(2)),
+        avg30: prices.length ? Number((sum / prices.length).toFixed(2)) : Number(row.price),
+        rangePos: Math.max(0, Math.min(100, pos)),
+        days: s.days || [],
+        prices: prices,
+      });
+    });
+  }
+
+  function decorateQuote(row) {
+    var d1 = Number(row.change_1d || 0), d7 = Number(row.change_7d || 0);
+    var price = Number(row.price || 0), prev = price - d1;
+    var pct = prev > 0 ? (d1 / prev) * 100 : 0;
+    return Object.assign({}, row, {
+      priceText: price.toFixed(2),
+      change1dText: signed(d1),
+      change7dText: signed(d7),
+      changePctText: signed(pct) + '%',
+      trendClass: trend(d1),
+      weekTrendClass: trend(d7),
+      tagClass: tagClass(row.weekly_tag),
+    });
+  }
+
+  function applyLocal(data) {
+    if (!data || !data.quotes || !data.quotes.length) return;
+    state.collectedAt = data.collectedAt || state.collectedAt;
+    state.quotes = data.quotes;
+    state.index = data.index || [];
+    state.series = data.series || {};
+    state.enriched = enrichQuotes(state.quotes);
+    state.loading = false;
+    state.error = '';
+  }
+
+  // 公网 HTTPS 托管时，云数据库 REST 的 Origin 白名单会拒绝跨域请求（403）。
+  // 公网版由 GitHub Actions 每小时自动重写 data.js，页面直接读静态快照即可。
+  var IS_PUBLIC_HOST = location.protocol === 'https:'
+    && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1';
+
+  function fetchAPI(path) {
+    return fetch(API + path, { headers: { 'x-wb-webapp-access-key': KEY } })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
+  function fetchHistoryPages() {
+    var rows = [];
+    var offset = 0;
+    function next() {
+      return fetchAPI('server_history?select=source_group,source_id,day,price&order=day.asc&limit=1000&offset=' + offset)
+        .then(function (batch) {
+          rows = rows.concat(batch || []);
+          if ((batch || []).length < 1000 || offset > 30000) return rows;
+          offset += 1000;
+          return next();
+        });
+    }
+    return next().then(function (all) {
+      var map = {};
+      all.forEach(function (r) {
+        var key = r.source_group + ':' + r.source_id;
+        if (!map[key]) map[key] = { days: [], prices: [] };
+        map[key].days.push(String(r.day).slice(0, 10));
+        map[key].prices.push(Number(r.price));
+      });
+      state.series = map;
+      state.enriched = enrichQuotes(state.quotes);
+    });
+  }
+
+  function refreshCloud(withHistory) {
+    if (IS_PUBLIC_HOST) {
+      state.loading = false;
+      render();
+      return Promise.resolve();
+    }
+    return fetchAPI('gold_quotes?select=collected_at&order=collected_at.desc&limit=1')
+      .then(function (rows) {
+        if (!rows || !rows.length) return;
+        var at = rows[0].collected_at;
+        return fetchAPI('gold_quotes?select=snapshot_id,collected_at,source_group,source_id,region,server_name,'
+          + 'weekly_tag,price,change_1d,change_7d&collected_at=' + encodeURIComponent('eq.' + at)
+          + '&order=price.desc&limit=500').then(function (quotes) {
+          return fetchAPI('market_index?select=day,avg_price,quote_count&order=day.asc&limit=60')
+            .then(function (index) {
+              state.collectedAt = at;
+              state.quotes = quotes;
+              state.index = index;
+              state.enriched = enrichQuotes(quotes);
+              state.cloudOk = true;
+              state.loading = false;
+              render();
+              return withHistory ? fetchHistoryPages().then(render) : null;
+            });
+        });
+      })
+      .catch(function () {
+        state.cloudOk = false;
+        state.loading = false;
+        render();
+      });
+  }
+
+  function summaryOf(quotes) {
+    var up = 0, down = 0, flat = 0, sum = 0;
+    quotes.forEach(function (q) {
+      var c = Number(q.change_1d || 0);
+      if (c > 0) up++; else if (c < 0) down++; else flat++;
+      sum += Number(q.price);
+    });
+    var idxPrices = state.index.map(function (r) { return Number(r.avg_price); });
+    var idxChange = idxPrices.length > 1 ? idxPrices[idxPrices.length - 1] - idxPrices[idxPrices.length - 2] : 0;
+    var top = quotes[0] || null;
+    return {
+      avgText: quotes.length ? (sum / quotes.length).toFixed(2) : '--',
+      indexChangeText: signed(idxChange),
+      indexTrendClass: trend(idxChange),
+      up: up, down: down, flat: flat,
+      upPercent: quotes.length ? Math.round((up / quotes.length) * 100) : 50,
+      downPercent: quotes.length ? Math.round((down / quotes.length) * 100) : 50,
+      topName: top ? top.region + '·' + top.server_name : '--',
+      topPrice: top ? Number(top.price).toFixed(2) : '--',
+      total: quotes.length,
+    };
+  }
+
+  function route() {
+    var h = (location.hash || '#/index').replace(/^#\/?/, '');
+    if (h.indexOf('quote/') === 0) return { page: 'quote', key: decodeURIComponent(h.slice(6)) };
+    if (h === 'rank' || h === 'market') return { page: h, key: '' };
+    return { page: 'index', key: '' };
+  }
+  function go(hash) { location.hash = hash; window.scrollTo(0, 0); }
+
+  function renderTop() {
+    var r = route();
+    document.getElementById('nav').innerHTML = NAV.map(function (n) {
+      return '<div class="nav-item ' + (r.page === n.key ? 'active' : '')
+        + '" data-action="nav" data-page="' + n.key + '">' + n.label + '</div>';
+    }).join('');
+    document.getElementById('topTime').innerHTML =
+      '<span class="status-dot ' + (IS_PUBLIC_HOST || state.cloudOk ? '' : 'offline') + '"></span>'
+      + (IS_PUBLIC_HOST ? '每小时自动更新' : (state.cloudOk ? '云端实时' : '本地快照'))
+      + ' · ' + formatTime(state.collectedAt);
+  }
+
+  function renderLoading(title, desc) {
+    return '<div class="state-card"><div class="spinner"></div>'
+      + '<div class="state-title">' + title + '</div>'
+      + '<div class="state-description">' + desc + '</div></div>';
+  }
+
+  function renderIndex() {
+    var quotes = state.enriched;
+    if (state.loading) return renderLoading('正在加载全服行情', '从云数据库读取各区最新金价快照…');
+    if (!quotes.length) return '<div class="state-card"><div class="state-title">暂无行情数据</div><div class="state-description">请先运行 scripts/export_web_data.py 导出数据</div></div>';
+    var s = summaryOf(quotes);
+    var kw = state.keyword.trim();
+    var list = quotes.filter(function (q) {
+      if (state.activeTab === 'fire' && q.weekly_tag !== '烟花') return false;
+      if (state.activeTab !== 'all' && state.activeTab !== 'fire' && q.source_group !== state.activeTab) return false;
+      if (kw && q.displayName.indexOf(kw) === -1) return false;
+      return true;
+    }).sort(function (a, b) {
+      var av = Number(a[state.activeSort] || 0), bv = Number(b[state.activeSort] || 0);
+      return state.sortDesc ? bv - av : av - bv;
+    }).map(decorateQuote);
+
+    var sortInd = function (k) {
+      return '<span class="sort-ind ' + (state.activeSort === k ? 'sort-on' : '') + '">'
+        + (state.activeSort === k ? (state.sortDesc ? '↓' : '↑') : '↕') + '</span>';
+    };
+    var rows = list.map(function (item) {
+      return '<div class="quote-row" data-action="quote" data-key="' + esc(item.key) + '">'
+        + '<div class="td td-name col-name"><div class="name-line">'
+        + '<span class="server-name">' + esc(item.server_name) + '</span>'
+        + (item.weekly_tag && item.weekly_tag !== '普通'
+          ? '<span class="tag ' + item.tagClass + '">' + esc(item.weekly_tag) + '</span>' : '')
+        + '</div><span class="region-name">' + esc(item.region) + '</span></div>'
+        + '<div class="td col-price"><span class="price ' + item.trendClass + '">' + item.priceText + '</span>'
+        + '<span class="sub ' + item.weekTrendClass + '">周 ' + item.change7dText + '</span></div>'
+        + '<div class="td col-pct"><span class="pct-block ' + item.trendClass + '">' + item.changePctText + '</span>'
+        + '<span class="sub ' + item.trendClass + '">' + item.change1dText + '</span></div>'
+        + '</div>';
+    }).join('');
+
+    return '<div class="index-strip">'
+      + '<div class="strip-cell"><span class="strip-label">全服均价指数</span>'
+      + '<span class="strip-value num ' + s.indexTrendClass + '">' + s.avgText + '</span>'
+      + '<span class="strip-chg num ' + s.indexTrendClass + '">' + s.indexChangeText + '</span></div>'
+      + '<div class="strip-cell"><span class="strip-label">涨跌家数</span>'
+      + '<span class="strip-value num"><span class="up">' + s.up + '</span><span class="strip-sep">/</span><span class="down">' + s.down + '</span></span>'
+      + '<span class="strip-chg muted">平 ' + s.flat + ' 服</span></div>'
+      + '<div class="strip-cell"><span class="strip-label">最高金价</span>'
+      + '<span class="strip-value num up">' + s.topPrice + '</span>'
+      + '<span class="strip-chg muted">' + esc(s.topName) + '</span></div></div>'
+      + '<div class="group-bar">' + TABS.map(function (t) {
+          return '<div class="group ' + (state.activeTab === t.key ? 'active' : '') + '" data-action="tab" data-key="' + t.key + '">' + t.label + '</div>';
+        }).join('') + '<div class="right-time num">' + formatTime(state.collectedAt) + '</div></div>'
+      + '<div class="search-row"><div class="search-box"><span class="search-icon">⌕</span>'
+      + '<input id="searchInput" class="search-input" placeholder="搜索大区 / 服务器" value="' + esc(state.keyword) + '">'
+      + (state.keyword ? '<span class="search-clear" data-action="clear-search">×</span>' : '')
+      + '</div><span class="search-count num">共 ' + list.length + ' 服 · ' + UNIT_LABEL + '</span></div>'
+      + '<div class="table-head">'
+      + '<div class="th col-name">服务器 / 大区</div>'
+      + '<div class="th col-price" data-action="sort" data-key="price">最新价' + sortInd('price') + '</div>'
+      + '<div class="th col-pct" data-action="sort" data-key="change_1d">涨跌幅' + sortInd('change_1d') + '</div>'
+      + '</div>'
+      + '<div class="quote-list">' + rows + '</div>'
+      + '<div class="footer-note"><span>共 ' + list.length + ' 服 · ' + SOURCE_LABEL + '</span>'
+      + '<span>参考均价，非实时撮合价，买卖以藏宝阁挂单为准</span></div>';
+  }
+
+  function renderRank() {
+    if (state.loading) return renderLoading('正在生成榜单', '读取云端全服快照…');
+    var all = state.enriched;
+    var tab = state.rankTab, list = [], isRegion = false, subtitle = '';
+    if (tab === 'region') {
+      isRegion = true;
+      subtitle = '大区平均金价 · 按服数统计';
+      var groups = {};
+      all.forEach(function (q) {
+        if (!groups[q.region]) groups[q.region] = { region: q.region, sum: 0, count: 0, best: q };
+        groups[q.region].sum += Number(q.price);
+        groups[q.region].count++;
+        if (Number(q.price) > Number(groups[q.region].best.price)) groups[q.region].best = q;
+      });
+      list = Object.keys(groups).map(function (k) {
+        var g = groups[k];
+        return { region: g.region, avgText: (g.sum / g.count).toFixed(2),
+          countText: g.count + ' 服', bestName: g.best.server_name,
+          bestPrice: Number(g.best.price).toFixed(2), bestKey: g.best.key };
+      }).sort(function (a, b) { return Number(b.avgText) - Number(a.avgText); });
+    } else if (tab === 'gain') {
+      subtitle = '单日涨幅前 30 · 涨红跌绿';
+      list = all.slice().sort(function (a, b) { return b.change_1d - a.change_1d; }).slice(0, 30).map(decorateQuote);
+    } else if (tab === 'loss') {
+      subtitle = '单日跌幅前 30 · 涨红跌绿';
+      list = all.slice().sort(function (a, b) { return a.change_1d - b.change_1d; }).slice(0, 30).map(decorateQuote);
+    } else {
+      subtitle = '全服金价前 30 · 元 / 3000万梦幻币';
+      list = all.slice().sort(function (a, b) { return b.price - a.price; }).slice(0, 30).map(decorateQuote);
+    }
+    var head = '<div class="table-head"><span class="th col-no">#</span>'
+      + (isRegion ? '<span class="th col-name">大区 / 最高服</span><span class="th col-price">均价</span><span class="th col-pct">服数</span>'
+        : '<span class="th col-name">服务器 / 大区</span><span class="th col-price">最新价</span><span class="th col-pct">涨跌幅</span><span class="th col-diff">周涨跌</span>')
+      + '</div>';
+    var rows = list.map(function (item, i) {
+      var no = '<span class="rank-no num ' + (i < 3 ? 'rank-top' : '') + '">' + (i + 1) + '</span>';
+      if (isRegion) {
+        return '<div class="quote-row"><span class="td col-no">' + no + '</span>'
+          + '<div class="td col-name"><span class="server-name">' + esc(item.region) + '</span>'
+          + '<span class="region-name">最高 ' + esc(item.bestName) + ' ' + item.bestPrice + '</span></div>'
+          + '<div class="td col-price"><span class="price num">' + item.avgText + '</span><span class="sub">元 / 3000万</span></div>'
+          + '<div class="td col-pct"><span class="region-count num">' + item.countText + '</span></div></div>';
+      }
+      return '<div class="quote-row" data-action="quote" data-key="' + esc(item.key) + '">'
+        + '<span class="td col-no">' + no + '</span>'
+        + '<div class="td col-name"><span class="server-name">' + esc(item.server_name) + '</span>'
+        + '<span class="region-name">' + esc(item.region) + '</span></div>'
+        + '<div class="td col-price"><span class="price num ' + item.trendClass + '">' + item.priceText + '</span>'
+        + '<span class="sub num ' + item.weekTrendClass + '">周 ' + item.change7dText + '</span></div>'
+        + '<div class="td col-pct"><span class="pct-block num ' + item.trendClass + '">' + item.changePctText + '</span></div>'
+        + '<div class="td col-diff"><span class="sub num ' + item.trendClass + '">' + item.change1dText + '</span></div>'
+        + '</div>';
+    }).join('');
+    return '<div class="group-bar">' + RANK_TABS.map(function (t) {
+        return '<div class="group ' + (tab === t.key ? 'active' : '') + '" data-action="rank-tab" data-key="' + t.key + '">' + t.label + '</div>';
+      }).join('') + '<div class="right-time num">' + formatTime(state.collectedAt) + '</div></div>'
+      + '<span class="subtitle">' + subtitle + '</span>' + head
+      + '<div class="quote-list">' + rows + '</div>'
+      + '<div class="footer-note">' + SOURCE_LABEL + ' · 非实时撮合价</div>';
+  }
+
+  function renderMarket() {
+    if (state.loading) return renderLoading('正在加载大盘数据', '读取云端指数与服龄结构…');
+    var quotes = state.enriched, s = summaryOf(quotes);
+    var days = state.index.map(function (r) { return String(r.day).slice(0, 10); });
+    var prices = state.index.map(function (r) { return Number(r.avg_price); });
+    var dayChange = prices.length > 1 ? prices[prices.length - 1] - prices[prices.length - 2] : 0;
+    var monthChange = prices.length > 1 ? prices[prices.length - 1] - prices[0] : 0;
+    var gm = {};
+    GROUPS.forEach(function (g) { gm[g.key] = { label: g.label, sum: 0, count: 0, high: 0, low: Infinity }; });
+    quotes.forEach(function (q) {
+      var g = gm[q.source_group];
+      if (!g) return;
+      g.sum += Number(q.price); g.count++;
+      if (Number(q.price) > g.high) g.high = Number(q.price);
+      if (Number(q.price) < g.low) g.low = Number(q.price);
+    });
+    var groupRows = GROUPS.map(function (g) {
+      var x = gm[g.key];
+      return '<div class="group-row"><div><span class="group-label">' + x.label + '</span>'
+        + '<span class="group-count">' + x.count + ' 服 · ' + (x.count ? x.low.toFixed(1) + ' ~ ' + x.high.toFixed(1) : '--') + '</span></div>'
+        + '<span class="group-avg num">' + (x.count ? (x.sum / x.count).toFixed(2) : '--') + '</span></div>';
+    }).join('');
+    return '<div class="index-head"><div class="index-label">梦幻金价指数 <span class="index-unit">' + UNIT_LABEL + '</span></div>'
+      + '<div class="index-value-row"><span class="index-value num ' + s.indexTrendClass + '">' + s.avgText + '</span>'
+      + '<div class="index-deltas num"><span class="' + trend(dayChange) + '">日 ' + signed(dayChange) + '</span>'
+      + '<span class="' + trend(monthChange) + '">月 ' + signed(monthChange) + '</span></div></div>'
+      + '<span class="index-time">采集于 ' + formatTime(state.collectedAt) + ' · 共 ' + quotes.length + ' 服</span></div>'
+      + '<div class="chart-panel"><div class="chart-bar"><span class="chart-title">30日走势</span>'
+      + '<span class="ma-legend"><span class="ma-dot"></span>MA5</span></div>'
+      + '<div class="hover-line" id="hoverLine">' + (state.hoverText || '鼠标移到走势图查看每日均价') + '</div>'
+      + '<canvas id="marketChart" class="chart-canvas" height="240"></canvas></div>'
+      + '<div class="panel"><div class="panel-bar"><span class="panel-title">涨跌分布</span>'
+      + '<span class="panel-sub">共 ' + quotes.length + ' 服</span></div><div class="breadth-inner">'
+      + '<div class="breadth-bar"><div class="breadth-up" style="width:' + s.upPercent + '%"></div>'
+      + '<div class="breadth-flat"></div><div class="breadth-down" style="width:' + s.downPercent + '%"></div></div>'
+      + '<div class="breadth-legend"><span class="legend-item"><span class="dot dot-up"></span><span class="up">上涨 ' + s.up + '</span></span>'
+      + '<span class="legend-item"><span class="dot dot-flat"></span><span class="flat">平盘 ' + s.flat + '</span></span>'
+      + '<span class="legend-item"><span class="dot dot-down"></span><span class="down">下跌 ' + s.down + '</span></span></div></div></div>'
+      + '<div class="panel"><div class="panel-bar"><span class="panel-title">服龄结构均价</span>'
+      + '<span class="panel-sub">按开服年限分组</span></div>' + groupRows + '</div>'
+      + '<div class="panel note-panel"><div class="panel-bar"><span class="panel-title">关于数据</span></div>'
+      + '<div class="note-inner"><span class="note-line">来源：' + SOURCE_LABEL + '</span>'
+      + '<span class="note-line">单位：' + UNIT_LABEL + '，价格为每个公开采集批次的统计均价。</span>'
+      + '<span class="note-line">并非交易所实时撮合价，一般每日采集一到数次；下单前请以藏宝阁本服实际挂单为准。</span>'
+      + '<span class="note-line">网页端数据：'
+      + (IS_PUBLIC_HOST
+        ? '由 GitHub Actions 每小时自动同步云数据库并更新本页数据，无需手动操作。'
+        : '点右上角「刷新数据」直连云端同步最新快照与 30 日走势，或运行 scripts/export_web_data.py 更新离线快照。')
+      + '</span></div></div>';
+  }
+
+  function renderQuote() {
+    if (state.loading) return renderLoading('正在加载服务器行情', '读取云端快照与30日走势…');
+    var q = state.enriched.find(function (x) { return x.key === state.quoteKey; });
+    if (!q) return '<div class="state-card"><div class="state-title">未找到该服务器</div>'
+      + '<div class="state-description"><span class="back-btn" data-action="back">返回行情列表</span></div></div>';
+    var d1 = Number(q.change_1d || 0), price = Number(q.price);
+    var prev = price - d1, pct = prev > 0 ? (d1 / prev) * 100 : 0;
+    var tc = trend(d1);
+    var prices = q.prices || [], days = q.days || [];
+    var min = prices.length ? Math.min.apply(null, prices) : price;
+    var max = prices.length ? Math.max.apply(null, prices) : price;
+    var avg = prices.length ? prices.reduce(function (a, b) { return a + b; }, 0) / prices.length : price;
+    var span = max - min;
+    var rangePos = span > 0 ? Math.round(((price - min) / span) * 100) : 50;
+    var sorted = prices.slice().sort(function (a, b) { return a - b; });
+    var q3 = sorted.length ? sorted[Math.floor((sorted.length - 1) * 0.75)] : price;
+    var q1 = sorted.length ? sorted[Math.floor((sorted.length - 1) * 0.25)] : price;
+    var defs = [
+      { label: '最高', value: max, note: '30日高', cls: 'up', bg: 'rgba(255,77,79,0.16)' },
+      { label: '75%', value: q3, note: '上四分位', cls: 'up', bg: 'rgba(255,77,79,0.09)' },
+      { label: '均价', value: avg, note: '30日均', cls: 'flat', bg: 'rgba(125,145,180,0.12)' },
+      { label: '25%', value: q1, note: '下四分位', cls: 'down', bg: 'rgba(20,192,122,0.09)' },
+      { label: '最低', value: min, note: '30日低', cls: 'down', bg: 'rgba(20,192,122,0.16)' },
+    ];
+    var depthRows = defs.map(function (d) {
+      var w = span > 0 ? Math.round(20 + ((d.value - min) / span) * 80) : 60;
+      return '<div class="depth-row"><div class="depth-bg" style="width:' + w + '%;background:' + d.bg + '"></div>'
+        + '<span class="depth-label">' + d.label + '</span>'
+        + '<span class="depth-price num ' + d.cls + '">' + d.value.toFixed(2) + '</span>'
+        + '<span class="depth-note">' + d.note + '</span></div>';
+    }).join('');
+    var recentRows = '';
+    var start = Math.max(1, prices.length - 5);
+    for (var i = start; i < prices.length; i++) {
+      var diff = prices[i] - prices[i - 1], rc = trend(diff);
+      recentRows += '<div class="detail-row"><span class="detail-col col-day num">' + esc(String(days[i] || '').slice(5)) + '</span>'
+        + '<span class="detail-col col-val num ' + rc + '">' + prices[i].toFixed(2) + '</span>'
+        + '<span class="detail-col col-diff num ' + rc + '">' + signed(diff) + '</span></div>';
+    }
+    var wan = Number(state.amountWan);
+    var converted = (price && isFinite(wan)) ? ((wan / 3000) * price).toFixed(2) : '--';
+    var perYuan = price ? (3000 / price).toFixed(2) : '--';
+    return '<div class="stock-head"><div class="back-row"><span class="back-btn" data-action="back">← 返回行情</span></div>'
+      + '<div class="stock-title-row"><span class="stock-name">' + esc(q.server_name) + '</span>'
+      + '<span class="tag ' + tagClass(q.weekly_tag) + '">' + esc(q.weekly_tag || '普通') + '</span>'
+      + '<span class="stock-code num">' + esc(q.region) + ' · ' + groupLabel(q.source_group) + '</span></div>'
+      + '<div class="stock-price-row"><span class="stock-price num ' + tc + '">' + price.toFixed(2) + '</span>'
+      + '<div class="stock-deltas num ' + tc + '"><span>' + signed(d1) + '</span>'
+      + '<span class="delta-pct">' + signed(pct) + '%</span></div></div>'
+      + '<div class="stock-meta"><span>' + formatTime(state.collectedAt) + ' 采集</span>'
+      + '<span>' + UNIT_LABEL + ' · 周 ' + signed(q.change_7d) + '</span></div></div>'
+      + '<div class="chart-panel"><div class="chart-bar"><div class="period-list">'
+      + [['7', '近7日'], ['14', '近14日'], ['30', '近30日']].map(function (p) {
+          return '<div class="period ' + (state.period === p[0] ? 'active' : '') + '" data-action="period" data-key="' + p[0] + '">' + p[1] + '</div>';
+        }).join('')
+      + '</div><span class="ma-legend"><span class="ma-dot"></span>MA5</span></div>'
+      + '<div class="hover-line" id="hoverLine">' + (state.hoverText || '鼠标移到走势图查看每日金价') + '</div>'
+      + '<canvas id="quoteChart" class="chart-canvas" height="230"></canvas></div>'
+      + '<div class="panel"><div class="panel-bar"><span class="panel-title">30日价格带</span>'
+      + '<span class="panel-sub">当前分位 <span class="num">' + rangePos + '%</span> · 振幅 <span class="num">' + span.toFixed(2) + '</span></span></div>'
+      + '<div class="depth-list">' + depthRows + '</div></div>'
+      + '<div class="panel"><div class="panel-bar"><span class="panel-title">近5日快照</span>'
+      + '<span class="panel-sub">较前一采集日</span></div>'
+      + '<div class="detail-head"><span class="detail-col col-day">日期</span><span class="detail-col col-val">金价</span><span class="detail-col col-diff">涨跌</span></div>'
+      + recentRows + '</div>'
+      + '<div class="panel"><div class="panel-bar"><span class="panel-title">梦幻币换算</span>'
+      + '<span class="panel-sub">1 元 ≈ ' + perYuan + ' 万两</span></div>'
+      + '<div class="calc-row"><span class="calc-label">梦幻币</span>'
+      + '<input id="amountInput" class="calc-input num" value="' + esc(state.amountWan) + '">'
+      + '<span class="calc-unit">万两</span></div>'
+      + '<div class="calc-result-row"><span class="calc-label">折合人民币</span>'
+      + '<span class="calc-result num">¥ ' + converted + '</span></div>'
+      + '<span class="calc-note">按本服金价 ' + price.toFixed(2) + ' 元 / 3000万梦幻币计算</span></div>'
+      + '<div class="footer-note"><span>' + SOURCE_LABEL + '</span>'
+      + '<span>走势为每日公开采集快照，非实时成交价，仅供参考</span></div>';
+  }
+
+  // Canvas 走势图：与小程序 utils/chart.js 同口径（红涨绿跌 / 面积渐变 / MA5 黄线 / 十字线）
+  function drawLine(canvas, prices, dates, opts) {
+    if (!canvas || !prices || !prices.length) return;
+    var dpr = window.devicePixelRatio || 1;
+    var width = canvas.clientWidth || 800;
+    var height = opts.height || 240;
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+    var ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    var padLeft = opts.padLeft === undefined ? 8 : opts.padLeft;
+    var padRight = opts.padRight === undefined ? 8 : opts.padRight;
+    var padTop = opts.padTop === undefined ? 12 : opts.padTop;
+    var padBottom = opts.padBottom === undefined ? 12 : opts.padBottom;
+
+    ctx.fillStyle = '#0f1420';
+    ctx.fillRect(0, 0, width, height);
+    var min = prices[0], max = prices[0];
+    prices.forEach(function (v) { if (v < min) min = v; if (v > max) max = v; });
+    var span = max - min || 1;
+    min -= span * 0.12; max += span * 0.12;
+    var innerW = width - padLeft - padRight, innerH = height - padTop - padBottom;
+    var xAt = function (i) { return padLeft + (prices.length === 1 ? innerW / 2 : (i / (prices.length - 1)) * innerW); };
+    var yAt = function (v) { return padTop + (1 - (v - min) / (max - min)) * innerH; };
+    var lineColor = opts.color || (prices[prices.length - 1] >= prices[0] ? '#ff4d4f' : '#14c07a');
+
+    if (opts.showGrid) {
+      ctx.strokeStyle = '#232c3d'; ctx.lineWidth = 1;
+      for (var g = 0; g <= 3; g++) {
+        var y = padTop + (g / 3) * innerH;
+        ctx.beginPath(); ctx.moveTo(padLeft, y); ctx.lineTo(width - padRight, y); ctx.stroke();
+        if (opts.showAxis) {
+          ctx.fillStyle = '#6c7a92'; ctx.font = '10px sans-serif';
+          ctx.fillText((max - (g / 3) * (max - min)).toFixed(1), padLeft + 4, y - 3);
+        }
+      }
+    }
+    var grad = ctx.createLinearGradient(0, padTop, 0, height - padBottom);
+    grad.addColorStop(0, lineColor === '#ff4d4f' ? 'rgba(255,77,79,0.24)' : 'rgba(20,192,122,0.24)');
+    grad.addColorStop(1, 'rgba(15,20,32,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(xAt(0), height - padBottom);
+    prices.forEach(function (v, i) { ctx.lineTo(xAt(i), yAt(v)); });
+    ctx.lineTo(xAt(prices.length - 1), height - padBottom);
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = lineColor; ctx.lineWidth = opts.lineWidth || 2;
+    ctx.beginPath();
+    prices.forEach(function (v, i) { if (i === 0) ctx.moveTo(xAt(i), yAt(v)); else ctx.lineTo(xAt(i), yAt(v)); });
+    ctx.stroke();
+
+    if (opts.showMa && prices.length > 5) {
+      ctx.strokeStyle = '#f5b642'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      var started = false;
+      for (var i = 4; i < prices.length; i++) {
+        var sum = 0;
+        for (var j = i - 4; j <= i; j++) sum += prices[j];
+        var ma = sum / 5;
+        if (!started) { ctx.moveTo(xAt(i), yAt(ma)); started = true; }
+        else ctx.lineTo(xAt(i), yAt(ma));
+      }
+      ctx.stroke();
+    }
+    if (opts.showAxis && dates && dates.length === prices.length) {
+      ctx.fillStyle = '#6c7a92'; ctx.font = '10px sans-serif';
+      var step = Math.max(1, Math.floor(prices.length / 5));
+      for (var i = 0; i < prices.length; i += step) {
+        ctx.fillText(String(dates[i]).slice(5), xAt(i) - 16, height - 4);
+      }
+    }
+    if (opts.highlightIndex !== undefined && opts.highlightIndex >= 0 && opts.highlightIndex < prices.length) {
+      var hx = xAt(opts.highlightIndex), hy = yAt(prices[opts.highlightIndex]);
+      ctx.strokeStyle = '#5b677d'; ctx.lineWidth = .8;
+      ctx.beginPath(); ctx.moveTo(hx, padTop); ctx.lineTo(hx, height - padBottom); ctx.stroke();
+      ctx.fillStyle = lineColor;
+      ctx.beginPath(); ctx.arc(hx, hy, 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  function drawCharts() {
+    var r = route();
+    if (r.page === 'market') {
+      var days = state.index.map(function (x) { return String(x.day).slice(0, 10); });
+      var prices = state.index.map(function (x) { return Number(x.avg_price); });
+      drawLine(document.getElementById('marketChart'), prices, days,
+        { height: 240, padLeft: 46, padRight: 12, padTop: 16, padBottom: 24,
+          showGrid: true, showAxis: true, showMa: true, lineWidth: 2,
+          highlightIndex: state.hoverIndex });
+    } else if (r.page === 'quote') {
+      var q = state.enriched.find(function (x) { return x.key === state.quoteKey; });
+      if (!q) return;
+      var n = Number(state.period);
+      drawLine(document.getElementById('quoteChart'), (q.prices || []).slice(-n), (q.days || []).slice(-n),
+        { height: 230, padLeft: 46, padRight: 12, padTop: 16, padBottom: 24,
+          showGrid: true, showAxis: true, showMa: true, lineWidth: 2,
+          highlightIndex: state.hoverIndex });
+    }
+  }
+
+  function bindChartHover(canvas, prices, dates, baseIndex, padLeft, padRight) {
+    if (!canvas) return;
+    var handler = function (ev) {
+      if (!prices || !prices.length) return;
+      var rect = canvas.getBoundingClientRect();
+      var x = (ev.clientX - rect.left) * (canvas.clientWidth / rect.width);
+      var innerW = canvas.clientWidth - padLeft - padRight;
+      var idx = Math.round(((x - padLeft) / innerW) * (prices.length - 1));
+      idx = Math.max(0, Math.min(prices.length - 1, idx));
+      var p = prices[idx], first = prices[0];
+      var pct = first ? ((p - first) / first) * 100 : 0;
+      state.hoverIndex = idx;
+      state.hoverText = (dates[idx] || '') + '  ' + p.toFixed(2) + ' 元  (' + signed(pct) + '%)';
+      var el = document.getElementById('hoverLine');
+      if (el) el.textContent = state.hoverText;
+      drawCharts();
+    };
+    canvas.onmousemove = handler;
+    canvas.onmouseleave = function () {
+      state.hoverIndex = -1;
+      state.hoverText = '';
+      var el = document.getElementById('hoverLine');
+      if (el) el.textContent = (route().page === 'market' ? '鼠标移到走势图查看每日均价' : '鼠标移到走势图查看每日金价');
+      drawCharts();
+    };
+  }
+
+  function render() {
+    renderTop();
+    var r = route();
+    var app = document.getElementById('app');
+    if (r.page === 'rank') app.innerHTML = renderRank();
+    else if (r.page === 'market') app.innerHTML = renderMarket();
+    else if (r.page === 'quote') { state.quoteKey = r.key; app.innerHTML = renderQuote(); }
+    else app.innerHTML = renderIndex();
+    drawCharts();
+
+    var mc = document.getElementById('marketChart');
+    if (mc) bindChartHover(mc, state.index.map(function (x) { return Number(x.avg_price); }),
+      state.index.map(function (x) { return String(x.day).slice(0, 10); }), 0, 46, 12);
+    var qc = document.getElementById('quoteChart');
+    if (qc) {
+      var q = state.enriched.find(function (x) { return x.key === state.quoteKey; });
+      if (q) {
+        var n = Number(state.period);
+        bindChartHover(qc, (q.prices || []).slice(-n), (q.days || []).slice(-n), 0, 46, 12);
+      }
+    }
+    var input = document.getElementById('amountInput');
+    if (input) {
+      input.oninput = function () {
+        state.amountWan = input.value;
+        var q2 = state.enriched.find(function (x) { return x.key === state.quoteKey; });
+        var wan = Number(state.amountWan);
+        var res = document.querySelector('.calc-result');
+        if (res) res.textContent = '¥ ' + ((q2 && isFinite(wan)) ? ((wan / 3000) * Number(q2.price)).toFixed(2) : '--');
+      };
+    }
+  }
+
+  document.getElementById('app').addEventListener('click', function (ev) {
+    var el = ev.target.closest('[data-action]');
+    if (!el) return;
+    var action = el.getAttribute('data-action');
+    var key = el.getAttribute('data-key');
+    if (action === 'nav') {
+      state.hoverIndex = -1; state.hoverText = '';
+      go('#/' + el.getAttribute('data-page'));
+    } else if (action === 'tab') {
+      state.activeTab = key; render();
+    } else if (action === 'rank-tab') {
+      state.rankTab = key; render();
+    } else if (action === 'sort') {
+      if (state.activeSort === key) state.sortDesc = !state.sortDesc;
+      else { state.activeSort = key; state.sortDesc = true; }
+      render();
+    } else if (action === 'clear-search') {
+      state.keyword = ''; render();
+    } else if (action === 'quote') {
+      state.hoverIndex = -1; state.hoverText = ''; state.period = '30';
+      go('#/quote/' + encodeURIComponent(key));
+    } else if (action === 'back') {
+      state.hoverIndex = -1; state.hoverText = '';
+      go('#/index');
+    } else if (action === 'period') {
+      state.period = key; state.hoverIndex = -1; state.hoverText = ''; render();
+    } else if (action === 'refresh') {
+      if (IS_PUBLIC_HOST) {
+        window.location.reload();
+        return;
+      }
+      state.loading = true; render();
+      refreshCloud(true).then(function () { state.loading = false; render(); });
+    }
+  });
+  document.querySelector('.brand').addEventListener('click', function () { go('#/index'); });
+  document.addEventListener('input', function (ev) {
+    if (ev.target.id === 'searchInput') {
+      state.keyword = ev.target.value;
+      var pos = ev.target.selectionStart;
+      render();
+      var si = document.getElementById('searchInput');
+      if (si) { si.focus(); si.setSelectionRange(pos, pos); }
+    }
+  });
+
+  window.addEventListener('hashchange', render);
+  applyLocal(window.MHXY_WEB_DATA);
+  render();
+  refreshCloud();
+})();
+</script>
+</body>
+</html>
